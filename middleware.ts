@@ -4,6 +4,15 @@ import type { NextRequest } from 'next/server';
 // Domaine principal du SaaS (ex: votresaas.com)
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'localhost:3000';
 
+function applySecurityHeaders(response: NextResponse) {
+  response.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+  response.headers.set('X-Frame-Options', 'DENY');
+  response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.headers.set('Permissions-Policy', 'camera=(), geolocation=(), microphone=()');
+  return response;
+}
+
 export function middleware(request: NextRequest) {
   const url = request.nextUrl;
   const hostname = request.headers.get('host') || '';
@@ -13,7 +22,7 @@ export function middleware(request: NextRequest) {
 
   // Domaine principal → pas de rewrite
   if (host === ROOT_DOMAIN || host === `www.${ROOT_DOMAIN}` || host === 'localhost') {
-    return NextResponse.next();
+    return applySecurityHeaders(NextResponse.next());
   }
 
   // Détecter un sous-domaine
@@ -26,17 +35,17 @@ export function middleware(request: NextRequest) {
     // Éviter les sous-domaines réservés
     const reserved = ['www', 'app', 'admin', 'api', 'dashboard'];
     if (reserved.includes(subdomain)) {
-      return NextResponse.next();
+      return applySecurityHeaders(NextResponse.next());
     }
 
     // Rewrite interne vers /sites/[subdomain]/...
     const pathname = url.pathname;
     url.pathname = `/sites/${subdomain}${pathname === '/' ? '' : pathname}`;
 
-    return NextResponse.rewrite(url);
+    return applySecurityHeaders(NextResponse.rewrite(url));
   }
 
-  return NextResponse.next();
+  return applySecurityHeaders(NextResponse.next());
 }
 
 export const config = {
